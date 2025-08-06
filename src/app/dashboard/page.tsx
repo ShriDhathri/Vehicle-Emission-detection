@@ -2,13 +2,15 @@
 import { Button } from "@/components/ui/button";
 import { DataCard } from "@/components/dashboard/data-card";
 import { EmissionChart } from "@/components/dashboard/emission-chart";
-import { Gauge, RefreshCw } from "lucide-react";
+import { Gauge, RefreshCw, Thermometer, Wind } from "lucide-react";
 import { revalidatePath } from "next/cache";
 
 type ThingSpeakFeed = {
   created_at: string;
   entry_id: number;
   field1: string | null;
+  field2: string | null;
+  field3: string | null;
   // ... other fields if they exist
 };
 
@@ -25,7 +27,7 @@ type EmissionData = {
 
 async function fetchEmissionData(): Promise<EmissionData> {
   try {
-    const response = await fetch('https://api.thingspeak.com/channels/3028436/feeds.json?api_key=HRI30AAEQ7M38Q91&results=20', {
+    const response = await fetch('https://api.thingspeak.com/channels/971567/feeds.json?results=20', {
       next: { revalidate: 15 } // Revalidate every 15 seconds
     });
 
@@ -34,10 +36,12 @@ async function fetchEmissionData(): Promise<EmissionData> {
     }
 
     const data: ThingSpeakResponse = await response.json();
-    const latestFeed = data.feeds[data.feeds.length - 1];
+    
+    // The API returns feeds in ascending order of creation. The last one is the latest.
+    const latestFeed = data.feeds.length > 0 ? data.feeds[data.feeds.length - 1] : null;
     const co2 = latestFeed && latestFeed.field1 ? parseFloat(latestFeed.field1) : 0;
     
-    const historicalData = data.feeds.map((feed, index) => ({
+    const historicalData = data.feeds.map((feed) => ({
       name: `Entry ${feed.entry_id}`,
       co2: feed.field1 ? parseFloat(feed.field1) : 0,
     }));
