@@ -1,0 +1,72 @@
+// emission-alert.ts
+'use server';
+
+/**
+ * @fileOverview A flow to determine if an emission alert should be sent based on historical data.
+ *
+ * - shouldSendAlert - A function that determines whether to send an emission alert.
+ * - ShouldSendAlertInput - The input type for the shouldSendAlert function.
+ * - ShouldSendAlertOutput - The return type for the shouldSendAlert function.
+ */
+
+import {ai} from '@/ai/genkit';
+import {z} from 'genkit';
+
+const ShouldSendAlertInputSchema = z.object({
+  co2Level: z.number().describe('The current CO2 level.'),
+  temperature: z.number().describe('The current temperature.'),
+  gasLevel: z.number().describe('The current gas level.'),
+  historicalData: z.string().describe('Historical emission data as a JSON string.'),
+  threshold: z.number().describe('The threshold for sending an alert.'),
+});
+export type ShouldSendAlertInput = z.infer<typeof ShouldSendAlertInputSchema>;
+
+const ShouldSendAlertOutputSchema = z.object({
+  shouldSendAlert: z.boolean().describe('Whether an alert should be sent.'),
+  reason: z.string().describe('The reason for sending or not sending the alert.'),
+});
+export type ShouldSendAlertOutput = z.infer<typeof ShouldSendAlertOutputSchema>;
+
+export async function shouldSendAlert(input: ShouldSendAlertInput): Promise<ShouldSendAlertOutput> {
+  return shouldSendAlertFlow(input);
+}
+
+const prompt = ai.definePrompt({
+  name: 'shouldSendAlertPrompt',
+  input: {schema: ShouldSendAlertInputSchema},
+  output: {schema: ShouldSendAlertOutputSchema},
+  prompt: `You are an expert system for determining when to send vehicle emission alerts.
+
+  You will receive current emission data (CO2 level, temperature and gas level) and historical data.
+  Your task is to analyze this data and decide whether an alert should be sent if the current CO2 levels exceed a predefined threshold, potentially preventing environmental damage.
+  Consider historical trends when making the determination.
+
+  Current CO2 Level: {{{co2Level}}}
+  Temperature: {{{temperature}}}
+  Gas Level: {{{gasLevel}}}
+  Historical Data: {{{historicalData}}}
+  Threshold: {{{threshold}}}
+
+  Based on this information, determine if an alert should be sent.
+`,
+});
+
+const shouldSendAlertFlow = ai.defineFlow(
+  {
+    name: 'shouldSendAlertFlow',
+    inputSchema: ShouldSendAlertInputSchema,
+    outputSchema: ShouldSendAlertOutputSchema,
+  },
+  async input => {
+    try {
+      JSON.parse(input.historicalData);
+    } catch (e) {
+      return {
+        shouldSendAlert: false,
+        reason: `Invalid historical data: ${e}`,
+      };
+    }
+    const {output} = await prompt(input);
+    return output!;
+  }
+);

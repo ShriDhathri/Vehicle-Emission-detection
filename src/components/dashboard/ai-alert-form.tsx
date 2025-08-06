@@ -1,0 +1,158 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState } from "react";
+import { shouldSendAlert, type ShouldSendAlertOutput } from "@/ai/flows/emission-alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertCircle, CheckCircle, Loader2 } from "lucide-react";
+
+const historicalDataExample = JSON.stringify([
+    { "month": "Jan", "co2": 400 },
+    { "month": "Feb", "co2": 410 },
+    { "month": "Mar", "co2": 405 },
+    { "month": "Apr", "co2": 415 }
+], null, 2);
+
+
+const formSchema = z.object({
+  co2Level: z.coerce.number().min(0, "CO2 level cannot be negative."),
+  temperature: z.coerce.number(),
+  gasLevel: z.coerce.number().min(0, "Gas level cannot be negative."),
+  historicalData: z.string().refine((val) => {
+    try {
+      JSON.parse(val);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }, { message: "Invalid JSON format for historical data." }),
+  threshold: z.coerce.number().min(0, "Threshold cannot be negative."),
+});
+
+export function AIAlertForm() {
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<ShouldSendAlertOutput | null>(null);
+
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      co2Level: 480,
+      temperature: 75,
+      gasLevel: 55,
+      historicalData: historicalDataExample,
+      threshold: 450,
+    },
+  });
+
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    setLoading(true);
+    setResult(null);
+    try {
+      const response = await shouldSendAlert(values);
+      setResult(response);
+    } catch (error) {
+      console.error("AI Alert Error:", error);
+      setResult({ shouldSendAlert: false, reason: "An unexpected error occurred." });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-6 md:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle>Emission Data Input</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField control={form.control} name="co2Level" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Current CO2 Level (ppm)</FormLabel>
+                    <FormControl><Input type="number" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="temperature" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Current Temperature (°C)</FormLabel>
+                    <FormControl><Input type="number" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="gasLevel" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Current Gas Level (ppm)</FormLabel>
+                    <FormControl><Input type="number" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="threshold" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Alert Threshold (ppm)</FormLabel>
+                    <FormControl><Input type="number" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              </div>
+
+              <FormField control={form.control} name="historicalData" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Historical Data</FormLabel>
+                  <FormControl><Textarea rows={8} {...field} /></FormControl>
+                  <FormDescription>Provide historical data in JSON format.</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <Button type="submit" disabled={loading}>
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Analyze Emissions
+              </Button>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>AI Analysis Result</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+             <div className="flex items-center justify-center h-full">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+             </div>
+          ) : result ? (
+            <Alert variant={result.shouldSendAlert ? "destructive" : "default"}>
+              {result.shouldSendAlert ? <AlertCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
+              <AlertTitle>
+                {result.shouldSendAlert ? "Alert Recommended" : "No Alert Necessary"}
+              </AlertTitle>
+              <AlertDescription>{result.reason}</AlertDescription>
+            </Alert>
+          ) : (
+            <div className="text-center text-muted-foreground h-full flex items-center justify-center">
+                <p>Submit emission data to see the AI analysis.</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
