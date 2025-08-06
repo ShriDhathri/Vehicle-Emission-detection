@@ -11,14 +11,14 @@ export function EmissionChart({ data }: EmissionChartProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>CO2 Emission Overview (Last 12 Months)</CardTitle>
+        <CardTitle>CO2 Emission Overview (Recent Readings)</CardTitle>
       </CardHeader>
       <CardContent className="pl-2">
         <ResponsiveContainer width="100%" height={350}>
             <BarChart data={data}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis 
-                    dataKey="month" 
+                    dataKey="name" 
                     stroke="hsl(var(--muted-foreground))"
                     fontSize={12}
                     tickLine={false}

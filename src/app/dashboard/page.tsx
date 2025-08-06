@@ -1,51 +1,70 @@
-"use client";
 
 import { Button } from "@/components/ui/button";
 import { DataCard } from "@/components/dashboard/data-card";
 import { EmissionChart } from "@/components/dashboard/emission-chart";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Gauge, RefreshCw, Thermometer, Wind } from "lucide-react";
-import { useState, useEffect } from "react";
+import { Gauge, RefreshCw } from "lucide-react";
+import { revalidatePath } from "next/cache";
+
+type ThingSpeakFeed = {
+  created_at: string;
+  entry_id: number;
+  field1: string | null;
+  // ... other fields if they exist
+};
+
+type ThingSpeakResponse = {
+  channel: any;
+  feeds: ThingSpeakFeed[];
+};
 
 type EmissionData = {
   co2: number;
-  temperature: number;
-  gas: number;
   status: "Safe" | "Unsafe";
   historicalData: any[];
 };
 
-const generateMockData = (): EmissionData => {
-    const co2 = Math.floor(Math.random() * 200) + 300; // 300-500 ppm
+async function fetchEmissionData(): Promise<EmissionData> {
+  try {
+    const response = await fetch('https://api.thingspeak.com/channels/3028436/feeds.json?api_key=HRI30AAEQ7M38Q91&results=20', {
+      next: { revalidate: 15 } // Revalidate every 15 seconds
+    });
+
+    if (!response.ok) {
+      throw new Error(`ThingSpeak API request failed with status ${response.status}`);
+    }
+
+    const data: ThingSpeakResponse = await response.json();
+    const latestFeed = data.feeds[data.feeds.length - 1];
+    const co2 = latestFeed && latestFeed.field1 ? parseFloat(latestFeed.field1) : 0;
+    
+    const historicalData = data.feeds.map((feed, index) => ({
+      name: `Entry ${feed.entry_id}`,
+      co2: feed.field1 ? parseFloat(feed.field1) : 0,
+    }));
+
     return {
-        co2: co2,
-        temperature: Math.floor(Math.random() * 20) + 60, // 60-80 °C
-        gas: Math.floor(Math.random() * 50) + 10, // 10-60 ppm
-        status: co2 > 450 ? "Unsafe" : "Safe",
-        historicalData: Array.from({ length: 12 }, (_, i) => ({
-            month: new Date(0, i).toLocaleString('default', { month: 'short' }),
-            co2: Math.floor(Math.random() * 150) + 320,
-        })),
+      co2: co2,
+      status: co2 > 450 ? "Unsafe" : "Safe",
+      historicalData: historicalData,
     };
-};
+  } catch (error) {
+    console.error("Failed to fetch emission data:", error);
+    // Return some default/error state data
+    return {
+      co2: 0,
+      status: "Unsafe",
+      historicalData: [],
+    };
+  }
+}
 
-
-export default function DashboardPage() {
-  const [data, setData] = useState<EmissionData | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const fetchData = () => {
-    setLoading(true);
-    // Simulate API call
-    setTimeout(() => {
-      setData(generateMockData());
-      setLoading(false);
-    }, 1000);
-  };
-
-  useEffect(() => {
-    fetchData();
-  }, []);
+export default async function DashboardPage() {
+  const data = await fetchEmissionData();
+  
+  async function handleRefresh() {
+    'use server';
+    revalidatePath('/dashboard');
+  }
 
   return (
     <div className="space-y-6">
@@ -53,52 +72,29 @@ export default function DashboardPage() {
         <h1 className="text-3xl font-bold tracking-tight font-headline">
           Dashboard
         </h1>
-        <Button onClick={fetchData} disabled={loading}>
-          <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          Refresh Data
-        </Button>
+        <form action={handleRefresh}>
+          <Button>
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Refresh Data
+          </Button>
+        </form>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {loading || !data ? (
-          <>
-            <Skeleton className="h-[126px]" />
-            <Skeleton className="h-[126px]" />
-            <Skeleton className="h-[126px]" />
-            <Skeleton className="h-[126px]" />
-          </>
-        ) : (
-          <>
-            <DataCard
-              title="CO2 Levels"
-              value={`${data.co2} ppm`}
-              icon={<Gauge className="h-6 w-6 text-muted-foreground" />}
-            />
-            <DataCard
-              title="Temperature"
-              value={`${data.temperature} °C`}
-              icon={<Thermometer className="h-6 w-6 text-muted-foreground" />}
-            />
-            <DataCard
-              title="Gas Levels"
-              value={`${data.gas} ppm`}
-              icon={<Wind className="h-6 w-6 text-muted-foreground" />}
-            />
-             <DataCard
-              title="Emission Status"
-              value={data.status}
-              valueClassName={data.status === 'Safe' ? 'text-green-400' : 'text-red-500'}
-            />
-          </>
-        )}
+      <div className="grid gap-4 md:grid-cols-2">
+        <DataCard
+          title="CO2 Levels"
+          value={`${data.co2} ppm`}
+          icon={<Gauge className="h-6 w-6 text-muted-foreground" />}
+        />
+        <DataCard
+          title="Emission Status"
+          value={data.status}
+          valueClassName={data.status === 'Safe' ? 'text-green-400' : 'text-red-500'}
+        />
       </div>
 
       <div className="grid gap-4">
-        {loading || !data ? (
-            <Skeleton className="h-[350px]" />
-        ) : (
-            <EmissionChart data={data.historicalData} />
-        )}
+        <EmissionChart data={data.historicalData} />
       </div>
     </div>
   );
