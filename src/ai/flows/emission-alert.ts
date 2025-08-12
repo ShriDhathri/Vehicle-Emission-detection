@@ -11,6 +11,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { sendEmail } from '@/services/email';
 
 const ShouldSendAlertInputSchema = z.object({
   co2Level: z.number().describe('The current CO2 level.'),
@@ -72,6 +73,35 @@ const shouldSendAlertFlow = ai.defineFlow(
     }
 
     const {output} = await prompt(input);
+    
+    if (output?.shouldSendAlert) {
+        const recipientEmail = process.env.ALERT_RECIPIENT_EMAIL;
+        if (recipientEmail) {
+            try {
+                await sendEmail({
+                    to: recipientEmail,
+                    subject: 'High Emission Alert from EcoTrack',
+                    text: `An emission alert has been triggered. Reason: ${output.reason}`,
+                    html: `
+                        <h1>EcoTrack High Emission Alert</h1>
+                        <p>An emission alert has been triggered for your vehicle.</p>
+                        <p><b>Reason:</b> ${output.reason}</p>
+                        <p><b>Current CO2 Level:</b> ${input.co2Level} ppm</p>
+                        <p>Please check your vehicle's emission system.</p>
+                    `,
+                });
+            } catch (emailError) {
+                console.error("Failed to send email alert:", emailError);
+                // Optionally modify the reason to indicate email failure
+                return {
+                    ...output,
+                    reason: `${output.reason} (But failed to send email notification.)`
+                }
+            }
+        } else {
+            console.warn("ALERT_RECIPIENT_EMAIL not set. Skipping email notification.");
+        }
+    }
 
     return output!;
   }
