@@ -5,10 +5,10 @@ import { Button } from "@/components/ui/button";
 import { DataCard } from "@/components/dashboard/data-card";
 import { EmissionChart } from "@/components/dashboard/emission-chart";
 import { Gauge, RefreshCw } from "lucide-react";
-import { revalidatePath } from "next/cache";
 import { useEffect, useState } from "react";
 import { shouldSendAlert } from "@/ai/flows/emission-alert";
 import { Toaster, toast } from "sonner";
+import { refreshDashboard } from "./actions";
 
 
 type ThingSpeakFeed = {
@@ -103,11 +103,6 @@ export default function DashboardPage() {
     return () => clearInterval(interval); // Cleanup on component unmount
   }, []);
   
-  async function handleRefresh() {
-    'use server';
-    revalidatePath('/dashboard');
-  }
-
   if (!data) {
     return (
         <div className="space-y-6">
@@ -128,7 +123,7 @@ export default function DashboardPage() {
         <h1 className="text-3xl font-bold tracking-tight font-headline">
           Dashboard
         </h1>
-        <form action={handleRefresh}>
+        <form action={refreshDashboard}>
           <Button>
             <RefreshCw className="mr-2 h-4 w-4" />
             Refresh Data
