@@ -10,7 +10,6 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {triggerIftttWebhook} from '@/services/ifttt';
 import {z} from 'genkit';
 
 const ShouldSendAlertInputSchema = z.object({
@@ -49,7 +48,7 @@ const prompt = ai.definePrompt({
   Historical Data: {{{historicalData}}}
   Threshold: {{{threshold}}}
   {{#if phoneNumber}}
-  The user has requested an SMS alert to be sent to {{phoneNumber}} if an alert is needed.
+  The user has provided a phone number {{phoneNumber}} for context, but you do not need to send an SMS.
   {{/if}}
 
   Based on this information, determine if an alert should be sent.
@@ -73,23 +72,6 @@ const shouldSendAlertFlow = ai.defineFlow(
     }
 
     const {output} = await prompt(input);
-
-    if (output?.shouldSendAlert) {
-      try {
-        await triggerIftttWebhook({
-          value1: output.reason,
-          value2: `CO2 Level: ${input.co2Level} ppm`,
-        });
-      } catch (error) {
-        console.error('Failed to trigger IFTTT webhook:', error);
-        // We don't want to block the response to the user if IFTTT fails,
-        // so we'll just log the error. The original reason will still be returned.
-        return {
-          shouldSendAlert: output.shouldSendAlert,
-          reason: `${output.reason} (But failed to send notification)`,
-        };
-      }
-    }
 
     return output!;
   }
