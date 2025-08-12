@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useState } from "react";
 import { shouldSendAlert, type ShouldSendAlertOutput } from "@/ai/flows/emission-alert";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertCircle, CheckCircle, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle, Loader2, Phone } from "lucide-react";
 
 const historicalDataExample = JSON.stringify([
     { "month": "Jan", "co2": 400 },
@@ -42,6 +42,7 @@ const formSchema = z.object({
     }
   }, { message: "Invalid JSON format for historical data." }),
   threshold: z.coerce.number().min(0, "Threshold cannot be negative."),
+  phoneNumber: z.string().optional(),
 });
 
 export function AIAlertForm() {
@@ -56,6 +57,7 @@ export function AIAlertForm() {
       gasLevel: 55,
       historicalData: historicalDataExample,
       threshold: 450,
+      phoneNumber: "",
     },
   });
 
@@ -82,6 +84,19 @@ export function AIAlertForm() {
         <CardContent>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+               <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Phone Number for SMS Alert (Optional)</FormLabel>
+                    <FormControl>
+                        <div className="relative">
+                             <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input type="tel" placeholder="e.g., +1 555-123-4567" {...field} className="pl-10" />
+                        </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField control={form.control} name="co2Level" render={({ field }) => (
                   <FormItem>

@@ -19,6 +19,7 @@ const formSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
   email: z.string().email(),
   location: z.string().optional(),
+  phoneNumber: z.string().optional(),
 });
 
 export function ProfileForm() {
@@ -29,7 +30,8 @@ export function ProfileForm() {
         defaultValues: {
             name: "Current User",
             email: "user@example.com",
-            location: "New York, USA"
+            location: "New York, USA",
+            phoneNumber: "+15551234567"
         },
     });
 
@@ -78,6 +80,19 @@ export function ProfileForm() {
                             <FormLabel>Location</FormLabel>
                             <FormControl>
                                 <Input placeholder="Your location" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+                <FormField
+                    control={form.control}
+                    name="phoneNumber"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Phone Number</FormLabel>
+                            <FormControl>
+                                <Input type="tel" placeholder="Your phone number" {...field} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>

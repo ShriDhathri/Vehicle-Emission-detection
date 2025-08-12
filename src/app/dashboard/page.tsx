@@ -82,7 +82,8 @@ export default function DashboardPage() {
             temperature: 0, // Not used, but required by schema
             gasLevel: 0,    // Not used, but required by schema
             historicalData: JSON.stringify(emissionData.historicalData),
-            threshold: 450
+            threshold: 450,
+            phoneNumber: "+15551234567" // Placeholder phone number
           });
 
           if (alertResult.shouldSendAlert) {

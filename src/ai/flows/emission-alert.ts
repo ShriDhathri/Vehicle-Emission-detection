@@ -18,6 +18,7 @@ const ShouldSendAlertInputSchema = z.object({
   gasLevel: z.number().describe('The current gas level.'),
   historicalData: z.string().describe('Historical emission data as a JSON string.'),
   threshold: z.number().describe('The threshold for sending an alert.'),
+  phoneNumber: z.string().optional().describe('The phone number to send the alert to.'),
 });
 export type ShouldSendAlertInput = z.infer<typeof ShouldSendAlertInputSchema>;
 
@@ -46,6 +47,9 @@ const prompt = ai.definePrompt({
   Gas Level: {{{gasLevel}}}
   Historical Data: {{{historicalData}}}
   Threshold: {{{threshold}}}
+  {{#if phoneNumber}}
+  The user has requested an SMS alert to be sent to {{phoneNumber}} if an alert is needed.
+  {{/if}}
 
   Based on this information, determine if an alert should be sent.
 `,
@@ -66,6 +70,12 @@ const shouldSendAlertFlow = ai.defineFlow(
         reason: `Invalid historical data: ${e}`,
       };
     }
+    // In a real application, you would add logic here to call an SMS service like Twilio
+    // if input.phoneNumber is provided and an alert should be sent.
+    // Example:
+    // if (result.shouldSendAlert && input.phoneNumber) {
+    //   await sendSms(input.phoneNumber, result.reason);
+    // }
     const {output} = await prompt(input);
     return output!;
   }
