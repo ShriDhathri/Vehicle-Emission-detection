@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DataCard } from "@/components/dashboard/data-card";
 import { EmissionChart } from "@/components/dashboard/emission-chart";
 import { Gauge, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { shouldSendAlert } from "@/ai/flows/emission-alert";
 import { Toaster, toast } from "sonner";
 import { refreshDashboard } from "./actions";
@@ -69,32 +69,40 @@ async function fetchEmissionData(): Promise<EmissionData> {
 
 export default function DashboardPage() {
   const [data, setData] = useState<EmissionData | null>(null);
+  const alertSent = useRef(false);
 
   useEffect(() => {
     const fetchDataAndCheckAlert = async () => {
       const emissionData = await fetchEmissionData();
       setData(emissionData);
 
-      if (emissionData.historicalData.length > 1) {
-        try {
-          const alertResult = await shouldSendAlert({
-            co2Level: emissionData.co2,
-            temperature: 0, // Not used, but required by schema
-            gasLevel: 0,    // Not used, but required by schema
-            historicalData: JSON.stringify(emissionData.historicalData),
-            threshold: 450,
-            phoneNumber: "+15551234567" // Placeholder phone number
-          });
-
-          if (alertResult.shouldSendAlert) {
-            toast.error("High CO2 Levels Detected!", {
-              description: alertResult.reason,
-              duration: 10000,
+      // Condition to send alert: CO2 is unsafe and no alert has been sent for the current high-level event.
+      if (emissionData.status === "Unsafe" && !alertSent.current) {
+        if (emissionData.historicalData.length > 1) {
+          try {
+            const alertResult = await shouldSendAlert({
+              co2Level: emissionData.co2,
+              temperature: 0, // Not used, but required by schema
+              gasLevel: 0,    // Not used, but required by schema
+              historicalData: JSON.stringify(emissionData.historicalData),
+              threshold: 450,
+              phoneNumber: "+15551234567" // Placeholder phone number
             });
+
+            if (alertResult.shouldSendAlert) {
+              toast.error("High CO2 Levels Detected!", {
+                description: alertResult.reason,
+                duration: 10000,
+              });
+              alertSent.current = true; // Mark that an alert has been sent
+            }
+          } catch (error) {
+              console.error("AI Alert check failed:", error);
           }
-        } catch (error) {
-            console.error("AI Alert check failed:", error);
         }
+      } else if (emissionData.status === "Safe") {
+        // Reset the alert flag when CO2 levels are safe again
+        alertSent.current = false;
       }
     };
     
