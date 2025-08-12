@@ -10,6 +10,7 @@
  */
 
 import {ai} from '@/ai/genkit';
+import {triggerIftttWebhook} from '@/services/ifttt';
 import {z} from 'genkit';
 
 const ShouldSendAlertInputSchema = z.object({
@@ -70,13 +71,26 @@ const shouldSendAlertFlow = ai.defineFlow(
         reason: `Invalid historical data: ${e}`,
       };
     }
-    // In a real application, you would add logic here to call an SMS service like Twilio
-    // if input.phoneNumber is provided and an alert should be sent.
-    // Example:
-    // if (result.shouldSendAlert && input.phoneNumber) {
-    //   await sendSms(input.phoneNumber, result.reason);
-    // }
+
     const {output} = await prompt(input);
+
+    if (output?.shouldSendAlert) {
+      try {
+        await triggerIftttWebhook({
+          value1: output.reason,
+          value2: `CO2 Level: ${input.co2Level} ppm`,
+        });
+      } catch (error) {
+        console.error('Failed to trigger IFTTT webhook:', error);
+        // We don't want to block the response to the user if IFTTT fails,
+        // so we'll just log the error. The original reason will still be returned.
+        return {
+          shouldSendAlert: output.shouldSendAlert,
+          reason: `${output.reason} (But failed to send notification)`,
+        };
+      }
+    }
+
     return output!;
   }
 );
