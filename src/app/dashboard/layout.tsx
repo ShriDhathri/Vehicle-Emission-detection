@@ -53,9 +53,9 @@ export default function DashboardLayout({
             </SidebarMenuItem>
             <SidebarMenuItem>
               <SidebarMenuButton asChild>
-                <Link href="/dashboard/ai-alert">
+                <Link href="/dashboard/emission-alert">
                   <BrainCircuit />
-                  <span>AI Emission Alert</span>
+                  <span>Emission Alert</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
