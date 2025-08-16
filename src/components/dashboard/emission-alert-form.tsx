@@ -146,7 +146,7 @@ export function EmissionAlertForm() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>AI Analysis Result</CardTitle>
+          <CardTitle>Analysis Result</CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -158,12 +158,12 @@ export function EmissionAlertForm() {
               {result.shouldSendAlert ? <AlertCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
               <AlertTitle>
                 {result.shouldSendAlert ? "Alert Recommended" : "No Alert Necessary"}
-              </Aler_Title>
+              </AlertTitle>
               <AlertDescription>{result.reason}</AlertDescription>
             </Alert>
           ) : (
             <div className="text-center text-muted-foreground h-full flex items-center justify-center">
-                <p>Submit emission data to see the AI analysis.</p>
+                <p>Submit emission data to see the analysis.</p>
             </div>
           )}
         </CardContent>
