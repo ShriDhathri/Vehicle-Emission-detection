@@ -4,6 +4,7 @@
 import { Button } from "@/components/ui/button";
 import { DataCard } from "@/components/dashboard/data-card";
 import { EmissionChart } from "@/components/dashboard/emission-chart";
+import { PucStatusCard } from "@/components/dashboard/puc-status-card";
 import { Gauge, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { refreshDashboard } from "./actions";
@@ -65,8 +66,10 @@ async function fetchEmissionData(): Promise<EmissionData> {
 
 export default function DashboardPage() {
   const [data, setData] = useState<EmissionData | null>(null);
+  const [lastPucDate, setLastPucDate] = useState<Date | null>(null);
 
   useEffect(() => {
+    // Fetch emission data
     const fetchData = async () => {
       const emissionData = await fetchEmissionData();
       setData(emissionData);
@@ -75,7 +78,26 @@ export default function DashboardPage() {
     fetchData(); // Initial fetch
     const interval = setInterval(fetchData, 15000); // Fetch every 15 seconds
 
-    return () => clearInterval(interval); // Cleanup on component unmount
+    // Get PUC date from local storage
+    const storedPucDate = localStorage.getItem("lastPucDate");
+    if (storedPucDate) {
+      setLastPucDate(new Date(storedPucDate));
+    }
+    
+    // Listen for storage changes to update PUC date
+    const handleStorageChange = () => {
+        const storedPucDate = localStorage.getItem("lastPucDate");
+        if (storedPucDate) {
+            setLastPucDate(new Date(storedPucDate));
+        }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+
+    return () => {
+        clearInterval(interval);
+        window.removeEventListener('storage', handleStorageChange);
+    };
   }, []);
   
   if (!data) {
@@ -105,7 +127,7 @@ export default function DashboardPage() {
         </form>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <DataCard
           title="CO2 Levels"
           value={`${data.co2} ppm`}
@@ -116,6 +138,7 @@ export default function DashboardPage() {
           value={data.status}
           valueClassName={data.status === 'Safe' ? 'text-green-400' : 'text-red-500'}
         />
+        <PucStatusCard lastTestDate={lastPucDate} />
       </div>
 
       <div className="grid gap-4">
