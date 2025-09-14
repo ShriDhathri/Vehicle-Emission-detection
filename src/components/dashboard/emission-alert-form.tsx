@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useState } from "react";
 import { shouldSendAlert, type ShouldSendAlertOutput } from "@/ai/flows/emission-alert";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertCircle, CheckCircle, Loader2, Phone } from "lucide-react";
+import { AlertCircle, CheckCircle, Loader2, Phone, FileQuestion } from "lucide-react";
 
 const historicalDataExample = JSON.stringify([
     { "month": "Jan", "co2": 400 },
@@ -154,13 +154,24 @@ export function EmissionAlertForm() {
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
              </div>
           ) : result ? (
-            <Alert variant={result.shouldSendAlert ? "destructive" : "default"}>
-              {result.shouldSendAlert ? <AlertCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
-              <AlertTitle>
-                {result.shouldSendAlert ? "Alert Recommended" : "No Alert Necessary"}
-              </AlertTitle>
-              <AlertDescription>{result.reason}</AlertDescription>
-            </Alert>
+            <div className="space-y-4">
+              <Alert variant={result.shouldSendAlert ? "destructive" : "default"}>
+                {result.shouldSendAlert ? <AlertCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
+                <AlertTitle>
+                  {result.shouldSendAlert ? "Alert Recommended" : "No Alert Necessary"}
+                </AlertTitle>
+                <AlertDescription>{result.reason}</AlertDescription>
+              </Alert>
+              {result.rootCause && (
+                <Alert>
+                  <FileQuestion className="h-4 w-4" />
+                  <AlertTitle>
+                    Potential Root Cause
+                  </AlertTitle>
+                  <AlertDescription>{result.rootCause}</AlertDescription>
+                </Alert>
+              )}
+            </div>
           ) : (
             <div className="text-center text-muted-foreground h-full flex items-center justify-center">
                 <p>Submit emission data to see the analysis.</p>

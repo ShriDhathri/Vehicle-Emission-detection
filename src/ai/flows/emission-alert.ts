@@ -2,7 +2,7 @@
 'use server';
 
 /**
- * @fileOverview A flow to determine if an emission alert should be sent based on historical data.
+ * @fileOverview A flow to determine if an emission alert should be sent and perform root cause analysis.
  *
  * - shouldSendAlert - A function that determines whether to send an emission alert.
  * - ShouldSendAlertInput - The input type for the shouldSendAlert function.
@@ -26,6 +26,7 @@ export type ShouldSendAlertInput = z.infer<typeof ShouldSendAlertInputSchema>;
 const ShouldSendAlertOutputSchema = z.object({
   shouldSendAlert: z.boolean().describe('Whether an alert should be sent.'),
   reason: z.string().describe('The reason for sending or not sending the alert.'),
+  rootCause: z.string().optional().describe('The potential root cause of the high emission level.'),
 });
 export type ShouldSendAlertOutput = z.infer<typeof ShouldSendAlertOutputSchema>;
 
@@ -37,11 +38,13 @@ const prompt = ai.definePrompt({
   name: 'shouldSendAlertPrompt',
   input: {schema: ShouldSendAlertInputSchema},
   output: {schema: ShouldSendAlertOutputSchema},
-  prompt: `You are an expert system for determining when to send vehicle emission alerts.
+  prompt: `You are an expert system for diagnosing vehicle emission problems.
 
-  You will receive current emission data (CO2 level, temperature and gas level) and historical data.
-  Your task is to analyze this data and decide whether an alert should be sent if the current CO2 levels exceed a predefined threshold, potentially preventing environmental damage.
-  Consider historical trends when making the determination.
+  You will receive current emission data (CO2 level, temperature, gas level), historical data, and a CO2 alert threshold.
+  Your tasks are:
+  1. Analyze the data to decide if an alert should be sent. An alert is required if the current CO2 level exceeds the predefined threshold.
+  2. If an alert is required, perform a root cause analysis. Based on the relationship between CO2, temperature, and gas levels, determine a potential root cause for the high emissions. For example, high CO2 with normal temperature could indicate an inefficient fuel burn, while high CO2 with high temperature could suggest an overheating issue or catalytic converter problem.
+  3. Provide a clear reason for your decision.
 
   Current CO2 Level: {{{co2Level}}}
   Temperature: {{{temperature}}}
@@ -52,7 +55,7 @@ const prompt = ai.definePrompt({
   The user has provided a phone number {{phoneNumber}} for context, but you do not need to send an SMS.
   {{/if}}
 
-  Based on this information, determine if an alert should be sent.
+  Based on this information, determine if an alert should be sent and provide a root cause if applicable.
 `,
 });
 
@@ -81,11 +84,12 @@ const shouldSendAlertFlow = ai.defineFlow(
                 await sendEmail({
                     to: recipientEmail,
                     subject: 'High Emission Alert from EcoTrack',
-                    text: `An emission alert has been triggered. Reason: ${output.reason}`,
+                    text: `An emission alert has been triggered. Reason: ${output.reason}. Potential Root Cause: ${output.rootCause || 'Not determined'}`,
                     html: `
                         <h1>EcoTrack High Emission Alert</h1>
                         <p>An emission alert has been triggered for your vehicle.</p>
                         <p><b>Reason:</b> ${output.reason}</p>
+                        <p><b>Potential Root Cause:</b> ${output.rootCause || 'Not determined'}</p>
                         <p><b>Current CO2 Level:</b> ${input.co2Level} ppm</p>
                         <p>Please check your vehicle's emission system.</p>
                     `,
