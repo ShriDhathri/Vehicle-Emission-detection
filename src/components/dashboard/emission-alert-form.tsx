@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useState } from "react";
 import { shouldSendAlert, type ShouldSendAlertOutput } from "@/ai/flows/emission-alert";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertCircle, CheckCircle, Loader2, Phone, FileQuestion } from "lucide-react";
+import { AlertCircle, CheckCircle, Loader2, Phone, FileQuestion, BarChart } from "lucide-react";
 
 const historicalDataExample = JSON.stringify([
     { "month": "Jan", "co2": 400 },
@@ -35,12 +35,12 @@ const formSchema = z.object({
   gasLevel: z.coerce.number().min(0, "Gas level cannot be negative."),
   historicalData: z.string().refine((val) => {
     try {
-      JSON.parse(val);
-      return true;
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed);
     } catch (e) {
       return false;
     }
-  }, { message: "Invalid JSON format for historical data." }),
+  }, { message: "Historical data must be a valid JSON array." }),
   threshold: z.coerce.number().min(0, "Threshold cannot be negative."),
   phoneNumber: z.string().optional(),
 });
@@ -69,7 +69,7 @@ export function EmissionAlertForm() {
       setResult(response);
     } catch (error) {
       console.error("AI Alert Error:", error);
-      setResult({ shouldSendAlert: false, reason: "An unexpected error occurred." });
+      setResult({ shouldSendAlert: false, reason: "An unexpected error occurred.", zScore: null });
     } finally {
       setLoading(false);
     }
@@ -132,7 +132,7 @@ export function EmissionAlertForm() {
                 <FormItem>
                   <FormLabel>Historical Data</FormLabel>
                   <FormControl><Textarea rows={8} {...field} /></FormControl>
-                  <FormDescription>Provide historical data in JSON format.</FormDescription>
+                  <FormDescription>Provide historical data in JSON array format. Each object must have a 'co2' key.</FormDescription>
                   <FormMessage />
                 </FormItem>
               )} />
@@ -162,6 +162,18 @@ export function EmissionAlertForm() {
                 </AlertTitle>
                 <AlertDescription>{result.reason}</AlertDescription>
               </Alert>
+
+              {result.zScore !== null && result.zScore !== undefined && (
+                <Alert>
+                  <BarChart className="h-4 w-4" />
+                  <AlertTitle>Statistical Analysis</AlertTitle>
+                  <AlertDescription>
+                    The Z-Score for the current CO2 level is <b>{result.zScore.toFixed(2)}</b>.
+                    This indicates how many standard deviations the current reading is from the average of the historical data.
+                  </AlertDescription>
+                </Alert>
+              )}
+
               {result.rootCause && (
                 <Alert>
                   <FileQuestion className="h-4 w-4" />
