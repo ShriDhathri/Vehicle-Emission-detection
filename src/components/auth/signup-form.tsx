@@ -56,7 +56,7 @@ export function SignupForm() {
             <FormItem>
               <FormLabel>Name</FormLabel>
               <FormControl>
-                <Input placeholder="John Doe" {...field} />
+                <Input placeholder="Abc" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>

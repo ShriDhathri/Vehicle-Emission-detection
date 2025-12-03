@@ -40,7 +40,7 @@ export default function Home() {
                         <div className="flex items-center justify-between p-3 bg-secondary rounded-lg">
                             <div className="flex items-center gap-3">
                                 <Gauge className="w-6 h-6 text-primary" />
-                                <span className="font-medium">CO2 Levels</span>
+                                <span className="font-medium">CO Levels</span>
                             </div>
                             <span className="font-mono text-lg font-semibold">412 ppm</span>
                         </div>

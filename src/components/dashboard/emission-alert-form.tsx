@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,40 +8,35 @@ import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { shouldSendAlert, type ShouldSendAlertOutput } from "@/ai/flows/emission-alert";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertCircle, CheckCircle, Loader2, Phone, FileQuestion, BarChart } from "lucide-react";
 
-const historicalDataExample = JSON.stringify([
-    { "month": "Jan", "co2": 400 },
-    { "month": "Feb", "co2": 410 },
-    { "month": "Mar", "co2": 405 },
-    { "month": "Apr", "co2": 415 }
-], null, 2);
+type ThingSpeakFeed = {
+  created_at: string;
+  entry_id: number;
+  field1: string | null; // CO2
+  field2: string | null; // Temperature
+  field3: string | null; // Gas
+};
 
+type ThingSpeakResponse = {
+  channel: any;
+  feeds: ThingSpeakFeed[];
+};
 
 const formSchema = z.object({
   co2Level: z.coerce.number().min(0, "CO2 level cannot be negative."),
   temperature: z.coerce.number(),
   gasLevel: z.coerce.number().min(0, "Gas level cannot be negative."),
-  historicalData: z.string().refine((val) => {
-    try {
-      const parsed = JSON.parse(val);
-      return Array.isArray(parsed);
-    } catch (e) {
-      return false;
-    }
-  }, { message: "Historical data must be a valid JSON array." }),
   threshold: z.coerce.number().min(0, "Threshold cannot be negative."),
   phoneNumber: z.string().optional(),
 });
@@ -48,24 +44,76 @@ const formSchema = z.object({
 export function EmissionAlertForm() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ShouldSendAlertOutput | null>(null);
+  const [historicalData, setHistoricalData] = useState<any[]>([]);
+  const [fetchingData, setFetchingData] = useState(true);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      co2Level: 480,
-      temperature: 75,
-      gasLevel: 55,
-      historicalData: historicalDataExample,
+      co2Level: 0,
+      temperature: 0,
+      gasLevel: 0,
       threshold: 450,
       phoneNumber: "",
     },
   });
 
+  useEffect(() => {
+    async function fetchInitialData() {
+      setFetchingData(true);
+      try {
+        const response = await fetch('https://api.thingspeak.com/channels/971567/feeds.json?results=20', {
+          next: { revalidate: 15 }
+        });
+        if (!response.ok) {
+          throw new Error(`ThingSpeak API request failed with status ${response.status}`);
+        }
+        const data: ThingSpeakResponse = await response.json();
+        
+        const CO2_CONVERSION_FACTOR = 100;
+
+        // Set historical data for analysis
+        const formattedHistorical = data.feeds.map((feed) => ({
+          co2: feed.field1 ? parseFloat(feed.field1) * CO2_CONVERSION_FACTOR : 0,
+        }));
+        setHistoricalData(formattedHistorical);
+
+        // Set latest data for the form fields
+        const latestFeed = data.feeds.length > 0 ? data.feeds[data.feeds.length - 1] : null;
+        if (latestFeed) {
+          form.reset({
+            co2Level: latestFeed.field1 ? parseFloat(latestFeed.field1) * CO2_CONVERSION_FACTOR : 0,
+            temperature: latestFeed.field2 ? parseFloat(latestFeed.field2) : 25, // Default to 25 if null
+            gasLevel: latestFeed.field3 ? parseFloat(latestFeed.field3) : 50, // Default to 50 if null
+            threshold: 450,
+            phoneNumber: form.getValues().phoneNumber || "",
+          });
+        }
+
+      } catch (error) {
+        console.error("Failed to fetch historical data:", error);
+      } finally {
+        setFetchingData(false);
+      }
+    }
+    fetchInitialData();
+  }, [form]);
+
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (historicalData.length === 0) {
+      setResult({ shouldSendAlert: false, reason: "Could not perform analysis because historical data is not available.", zScore: null });
+      return;
+    }
+    
     setLoading(true);
     setResult(null);
     try {
-      const response = await shouldSendAlert(values);
+      const analysisInput = {
+        ...values,
+        historicalData: JSON.stringify(historicalData),
+      };
+      const response = await shouldSendAlert(analysisInput);
       setResult(response);
     } catch (error) {
       console.error("AI Alert Error:", error);
@@ -128,16 +176,16 @@ export function EmissionAlertForm() {
                 )} />
               </div>
 
-              <FormField control={form.control} name="historicalData" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Historical Data</FormLabel>
-                  <FormControl><Textarea rows={8} {...field} /></FormControl>
-                  <FormDescription>Provide historical data in JSON array format. Each object must have a 'co2' key.</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <Button type="submit" disabled={loading}>
-                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+               <Alert>
+                  <BarChart className="h-4 w-4" />
+                  <AlertTitle>Historical Data Status</AlertTitle>
+                  <AlertDescription>
+                    {fetchingData ? "Fetching latest live data..." : `${historicalData.length} recent data points have been loaded automatically for analysis.`}
+                  </AlertDescription>
+              </Alert>
+
+              <Button type="submit" disabled={loading || fetchingData}>
+                {(loading || fetchingData) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Analyze Emissions
               </Button>
             </form>

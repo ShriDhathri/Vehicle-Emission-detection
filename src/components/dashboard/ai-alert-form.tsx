@@ -25,7 +25,11 @@ const historicalDataExample = JSON.stringify([
     { "month": "Jan", "co2": 400 },
     { "month": "Feb", "co2": 410 },
     { "month": "Mar", "co2": 405 },
-    { "month": "Apr", "co2": 415 }
+    { "month": "Apr", "co2": 415 },
+    { "month": "May", "co2": 380 },
+    { "month": "Jun", "co2": 300 },
+    { "month": "Jul", "co2": 390 },
+    { "month": "Aug", "co2": 410 }
 ], null, 2);
 
 
@@ -57,7 +61,7 @@ export function AIAlertForm() {
       gasLevel: 55,
       historicalData: historicalDataExample,
       threshold: 450,
-      phoneNumber: "",
+      phoneNumber: "9874563210",
     },
   });
 
@@ -90,7 +94,7 @@ export function AIAlertForm() {
                     <FormControl>
                         <div className="relative">
                              <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input type="tel" placeholder="e.g., +1 555-123-4567" {...field} className="pl-10" />
+                            <Input type="tel" placeholder="e.g., +91 9874563210" {...field} className="pl-10" />
                         </div>
                     </FormControl>
                     <FormMessage />
