@@ -50,10 +50,10 @@ export function EmissionAlertForm() {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      co2Level: 0,
-      temperature: 0,
-      gasLevel: 0,
-      threshold: 450,
+      co2Level: 20,
+      temperature: 25,
+      gasLevel: 10,
+      threshold: 200,
       phoneNumber: "",
     },
   });
@@ -85,7 +85,7 @@ export function EmissionAlertForm() {
             co2Level: latestFeed.field1 ? parseFloat(latestFeed.field1) * CO2_CONVERSION_FACTOR : 0,
             temperature: latestFeed.field2 ? parseFloat(latestFeed.field2) : 25, // Default to 25 if null
             gasLevel: latestFeed.field3 ? parseFloat(latestFeed.field3) : 50, // Default to 50 if null
-            threshold: 450,
+            threshold: 200,
             phoneNumber: form.getValues().phoneNumber || "",
           });
         }

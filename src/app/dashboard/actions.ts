@@ -49,7 +49,7 @@ export async function fetchEmissionData(): Promise<EmissionData> {
       };
     }
 
-    const CONVERSION_FACTOR = 100;
+    const CONVERSION_FACTOR = 1;
     const latestFeed = data.feeds[data.feeds.length - 1];
     const co2 = latestFeed && latestFeed.field1 ? parseFloat(latestFeed.field1) * CONVERSION_FACTOR : 0;
     
@@ -63,7 +63,7 @@ export async function fetchEmissionData(): Promise<EmissionData> {
 
     return {
       co2: co2,
-      status: co2 > 450 ? "Unsafe" : "Safe",
+      status: co2 < 2000 ? "Safe" : "Unsafe",
       historicalData: historicalData,
     };
   } catch (error) {

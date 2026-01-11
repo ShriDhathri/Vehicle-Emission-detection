@@ -60,7 +60,7 @@ export function AIAlertForm() {
       temperature: 75,
       gasLevel: 55,
       historicalData: historicalDataExample,
-      threshold: 450,
+      threshold: 200,
       phoneNumber: "9874563210",
     },
   });
